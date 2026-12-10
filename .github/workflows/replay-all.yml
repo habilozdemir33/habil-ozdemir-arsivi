@@ -1,0 +1,38 @@
+name: Replay All Releases
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Replay commits as releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO_FULL: ${{ github.repository }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          for SHA in $(git rev-list --reverse main); do
+            MSG=$(git log -1 --format=%s "$SHA")
+            TIMESTAMP=$(date -u -d "+3 hours" "+%Y.%m.%d-%H%M%S")
+            READABLE_DATE=$(date -u -d "+3 hours" "+%Y-%m-%d %H:%M:%S")
+            TAG="v$TIMESTAMP"
+
+            echo "Gönderiliyor: $SHA ($TAG)"
+            gh release create "$TAG" \
+              --repo "$REPO_FULL" \
+              --target "$SHA" \
+              --title "$REPO_NAME" \
+              --notes "**Archive Timestamp:** $READABLE_DATE (UTC+3)"$'\n'"**Triggering Commit:** ${MSG:-Repository update}"
+
+            sleep 15
+          done
